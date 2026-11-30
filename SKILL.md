@@ -5,7 +5,7 @@ multi-namespace close run from the router's `scripts/prompts/router-sections.md`
 **Input:** `namespace`, plus the todo list state (no TodoWrite-equivalent → `goal_progress`).
 
 Run Steps 1–6 in order; `close-apply` is the last action. Never call `close` as a shortcut.
-Maintenance (skill harvesting, skill patches, SkillOpt, friction logging, corpus summarisation)
+Maintenance (skill harvesting, SkillOpt, friction logging, corpus summarisation, learning decay)
 never runs here: it is `/compass maintain`.
 
 ---
@@ -20,7 +20,8 @@ Never cut it with `head`: the candidates sit near the end. A repeat call is safe
 It stamps the close-phase start and returns `close_context`, `gitlog`, `reality_sections`,
 `backlog_match`, `boost_candidates` and `brief_markdown` (keys:
 `~/.claude/skills/compass/scripts/compass.sh schema close-prepare`). A failed part is listed under
-`errors` with a null key: run that command by hand. The host todo tool, if any, beats `goal_progress`.
+`errors` with a null key: run that command by hand. The host todo tool's goal items, if any, beat
+`goal_progress`; plan tasks nested under a goal are not goals.
 
 ## Step 2 — Summary and close batch (one screen)
 
@@ -49,11 +50,6 @@ GOAL letters: C completed, S skipped, A abandoned, B blocked.
 Enter never answers a `(needs input)` goal: ask once more for just that goal. If a GOAL override
 contradicts shipping evidence, confirm once. If nothing was completed and the note is empty, ask
 "Nothing recorded this session — confirm close? [Y/n]" instead.
-
-## Step 2.1 — Artefact capture
-
-Only if the note or completed todos mention a diagram, chart, widget, SVG, visual, dashboard or
-panel: load `~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows --section "Step 2.1 — Artefact capture offer (P41)"`.
 
 ## Step 3 — Code context
 
@@ -84,49 +80,23 @@ Keep each `learning_id` for the zone and boost lists. If a result carries
 `reconciliation_action: "pending"`, a `contradiction_candidate` or `require_conflict_resolution`,
 load `~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows --section "Step 4.5 — Result handling (reconciliation, contradiction, cross-namespace conflict)"`.
 
-### Step 4.6 — Intent change
+## Step 5 — Backlog match
 
-If intent changed mid-session with no reason recorded, ask once and call `set-intent`.
-
-## Step 5 — Close checklist (only items with signal)
-
-- **CLAUDE.md:** `repo_path` has a `CLAUDE.md` and this session's commits or learnings expose a gap
-  the user has not already fixed.
-- **PROPAGATE:** a learning carries a broad platform tag (architecture, process, tooling, testing,
-  performance, integration, debugging, spring, kafka, redis).
-- **DECAY:** `close_context` lists `decay_candidates`, `fact_decay_candidates` or
-  `retrieval_stale_candidates`.
-- **BACKLOG MATCH:** one line per `backlog_match` candidate (never `excluded_same_session`).
-
-No signal → skip the step. Otherwise one screen, numbered by what renders:
-```
-🧾 Close checklist:
-  1. [CLAUDE.md]     <N> update(s) → apply? (default: yes)
-  2. [PROPAGATE]     "<learning>" → push to global as: "<generalised wording>"? (default: yes)
-  3. [DECAY]         <N> candidate(s) → review? (default: review)
-  4. [BACKLOG MATCH] "<item>" looks resolved → clear it? (default: yes)
-Enter accepts all, or override by number.
-```
-**Never write to `global` unseen.** `propagate` is read by every project. Include it only after the
-user has seen item 2 and accepted it. If they cannot confirm, omit it and add a Tactical backlog bullet
-("Propagate: <learning>").
-
-Accepted items, sections batched into one call per file:
-`close-conditional-flows` → `"Step 5 item — CLAUDE.md"`, `"Step 6 — Learning decay review"`,
-`"Step 5 item — BACKLOG MATCH"`; propagation →
-`~/.claude/skills/compass/scripts/compass.sh prompt cross-namespace-propagation --section "From the close checklist" --section "With close-apply"`.
+Only when `backlog_match` has candidates (never `excluded_same_session`): one screen, one line each,
+`[BACKLOG MATCH] "<item>" looks resolved → clear it? (default: yes)`, Enter accepts all. Accepted
+items: load `~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows --section "Step 5 item — BACKLOG MATCH"`.
+Tally the screen as `checklist`.
 
 ## Step 6 — Reality and close
-
-If no todo was completed but the note is non-empty, first load
-`~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows --section "Step 6 — Reality rescue (no-todos guard)"`.
 
 **Reality rule:** `reality.md` says what is true now, not what happened; git log is the changelog.
 Add a "What exists and works" bullet only when a capability a future session must know about
 appeared or changed, and remove the bullets it supersedes. Keep that section under ~20 bullets.
+A plan file (superpowers or similar) left half done becomes one Tactical bullet that cites its path
+("Plan `<path>`: tasks N–M open"); never one bullet per plan task. Tick the plan's checkboxes for
+the tasks that landed before you close.
 
-One `close-apply` call with `{zones, boosts, propagate, reality_ops, screens, close}` (plus `decay`
-when accepted). Shapes: `~/.claude/skills/compass/scripts/compass.sh help close-apply`.
+One `close-apply` call with `{zones, boosts, reality_ops, screens, close}`. Shapes: `~/.claude/skills/compass/scripts/compass.sh help close-apply`.
 - `reality_ops`: one op per add, remove or replace (`replace` edits in place when a
   capability changed), including BACKLOG MATCH removals (`"position": "first"` on an append op starts the section); a `section` must be a
   leaf from `reality_sections`; `close.reality` is then `""`.
@@ -134,8 +104,8 @@ when accepted). Shapes: `~/.claude/skills/compass/scripts/compass.sh help close-
   `texts` copied from the screen or from `boost_candidates`: both are cut to ~60-80 characters, a text
   match needs the full wording, and the call fails with "Learning not found".
 - `close` must carry `completed` and `incomplete` arrays from the todo state (or the goals marked C).
-- `screens`: the screens that waited for a response (`batch`, `reason`, `conflicts`, `intent`,
-  `checklist`, `decay`, `artefact`), or `[]`.
+- `screens`: the screens that waited for a response (`batch`, `reason`, `conflicts`, `checklist`),
+  or `[]`.
 - Then `verify-reality <namespace> '<JSON array>'` on the response's `unverified_hashes`.
 
 A full-rewrite `update-reality` or a deep close instead loads
