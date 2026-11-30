@@ -30,9 +30,14 @@ Compute the defaults silently first:
   Otherwise `(needs input)`, never defaulted.
 - **Boosts:** per `boost_candidates` entry, **boost** if the session relied on it, else **skip**,
   with a one-clause reason. Keep each entry's `learning_id`: Step 6 boosts by id, not by text.
-- **Learnings:** distil the session's durable learnings (usually one; at most three). Per learning:
-  goal-origin, tags and zone from `suggest-tags` per learning (`inferred_zone`; `null` renders as
-  `none`, never `warning`). Show a hand-set zone as `warning (override)`.
+  Low-confidence candidates are hidden (`hidden_low_confidence` counts them).
+- **Learnings:** distil the session's durable learnings (usually one; at most three). Per learning
+  run `suggest-tags <namespace> '{"text": "<learning>"}'`: tags are `suggested_tags`, zone is
+  `inferred_zone` (`null` renders as `none`, never `warning`). When `zone_basis` is
+  `type_default`, render `golden (default)`: a prior, not a judgement. Show a hand-set zone as
+  `warning (override)`.
+- **Close steps:** list each `close_steps` entry (e.g. condense an over-budget section) as a
+  `[STEP]` line. It is done by this close's `reality_ops`, never tracked as a goal.
 
 ```
 ## 🔄 Compass — <namespace> · fast close
@@ -43,11 +48,14 @@ Compute the defaults silently first:
   2. [GOAL 1] "<goal, 60 chars>" → (needs input)
   3. [BOOST] "<learning, 60 chars>" [w:N] → yes — <reason>
   4. [LEARNING] "<learning, 60 chars>" → goal: 0 | tags: [process] | type: fact | zone: none
+  5. [STEP] "<close_steps text, 60 chars>" → done in this close
 Enter accepts all, or override by number ("2:B", "3n", "4:zone=warning"), or "note: <text>".
 GOAL letters: C completed, S skipped, A abandoned, B blocked.
 ```
 
-Enter never answers a `(needs input)` goal: ask once more for just that goal. If a GOAL override
+A direct instruction to close ("close", "commit and close", "quick close") counts as Enter: print
+the batch, do not wait, and do not tally `batch`. Enter never answers a `(needs input)` goal: ask
+once more for just that goal. If a GOAL override
 contradicts shipping evidence, confirm once. If nothing was completed and the note is empty, ask
 "Nothing recorded this session — confirm close? [Y/n]" instead.
 
@@ -83,7 +91,8 @@ load `~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows
 ## Step 5 — Backlog match
 
 Only when `backlog_match` has candidates (never `excluded_same_session`): one screen, one line each,
-`[BACKLOG MATCH] "<item>" looks resolved → clear it? (default: yes)`, Enter accepts all. Accepted
+`[BACKLOG MATCH] "<item>" looks resolved → clear it? (default: yes)`, Enter accepts all. A
+`confidence: low` candidate (shared an identifier and little else) defaults to **keep**. Accepted
 items: load `~/.claude/skills/compass/scripts/compass.sh prompt close-conditional-flows --section "Step 5 item — BACKLOG MATCH"`.
 Tally the screen as `checklist`.
 
@@ -98,14 +107,16 @@ the tasks that landed before you close.
 
 One `close-apply` call with `{zones, boosts, reality_ops, screens, close}`. Shapes: `~/.claude/skills/compass/scripts/compass.sh help close-apply`.
 - `reality_ops`: one op per add, remove or replace (`replace` edits in place when a
-  capability changed), including BACKLOG MATCH removals (`"position": "first"` on an append op starts the section); a `section` must be a
+  capability changed), including BACKLOG MATCH removals and every `close_steps` chore. `remove` and
+  `replace` take the 8-char hash as `hash_or_text` (`list-reality-bullets <namespace> --full`
+  lists them), never the bullet text (`"position": "first"` on an append op starts the section); a `section` must be a
   leaf from `reality_sections`; `close.reality` is then `""`.
 - `boosts`: pass `{"learning_ids": [...]}` using the `learning_id` from `boost_candidates`. Never pass
   `texts` copied from the screen or from `boost_candidates`: both are cut to ~60-80 characters, a text
   match needs the full wording, and the call fails with "Learning not found".
 - `close` must carry `completed` and `incomplete` arrays from the todo state (or the goals marked C).
-- `screens`: the screens that waited for a response (`batch`, `reason`, `conflicts`, `checklist`),
-  or `[]`.
+- `screens`: the screens that waited for a response (`batch`, `reason`, `conflicts`, `checklist`,
+  `question` for any other question), or `[]`.
 - Then `verify-reality <namespace> '<JSON array>'` on the response's `unverified_hashes`.
 
 A full-rewrite `update-reality` or a deep close instead loads
